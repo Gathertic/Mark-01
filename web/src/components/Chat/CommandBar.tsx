@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useStore, nextId, type ChatAttachment } from "../../lib/store";
 import { wsClient } from "../../lib/ws";
 import { mic } from "../../lib/voice";
+import { liveVoice } from "../../lib/live";
 import { normalizeWakeWord } from "../../lib/wakeWord";
 import ImageActions from "./ImageActions";
 
@@ -83,7 +84,14 @@ export default function CommandBar() {
     setValue("");
   };
 
+  const voiceMode = useStore((s) => s.health?.voice?.mode) ?? "live";
   const toggleMic = async () => {
+    if (voiceMode !== "whisper") {
+      // Gemini Live is the default voice path; Whisper is config fallback.
+      if (liveVoice.active) liveVoice.stop();
+      else await liveVoice.start();
+      return;
+    }
     if (micEnabled) {
       mic.stop();
       setWakeEnabled(false);

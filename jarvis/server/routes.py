@@ -443,7 +443,7 @@ async def health(request: Request):
         "tools": len(registry.all_tools()),
         "agents": agents.names(),
         "permission_mode": cfg.permissions.mode,
-        "voice": {"wake_word": cfg.voice.wake_word},
+        "voice": {"wake_word": cfg.voice.wake_word, "mode": getattr(cfg.voice, "mode", "live"), "live_model": getattr(cfg.voice, "live_model", ""), "live_voice": getattr(cfg.voice, "live_voice", "")},
     }
 
 

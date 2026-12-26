@@ -20,6 +20,7 @@ export interface ChatEntry {
   text: string;
   ts: number;
   streaming?: boolean;    // true while tokens still arriving
+  silent?: boolean;       // true = already spoken (Gemini Live), skip TTS
   attachments?: ChatAttachment[];
 }
 
@@ -71,7 +72,7 @@ export interface Health {
   tools: number;
   agents: string[];
   permission_mode: string;
-  voice?: { wake_word: string };
+  voice?: { wake_word: string; mode?: string; live_model?: string; live_voice?: string };
 }
 
 export interface VoiceProfile {

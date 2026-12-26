@@ -148,6 +148,9 @@ class VoiceConfig(BaseModel):
             raise ValueError("wake_word must not be blank")
         return value
 
+    mode: str = "live"  # live (Gemini Live) | whisper (local STT + TTS)
+    live_model: str = "gemini-live-1"
+    live_voice: str = "Charon"
     provider: str = "auto"  # auto | piper | edge_tts | nvidia_riva
     edge_voice: str = "en-GB-ThomasNeural"
     edge_rate: str = "-6%"

@@ -187,7 +187,13 @@ ui:
   refresh_interval_ms: 1500
 
 voice:
-  # Phrase that wakes the microphone (restart backend after changing).
+  # Voice mode: live = Gemini Live real-time conversation (default,
+  # uses GEMINI_API_KEY from .env, no Whisper). whisper = old local
+  # Whisper STT + TTS path (fallback).
+  mode: live
+  live_model: gemini-live-1
+  live_voice: Charon
+  # Phrase that wakes the microphone in whisper mode (restart to change).
   wake_word: "Hey JARVIS"
   # JARVIS TTS preference order (auto = first that initialises):
   #   1. piper   — community Paul-Bettany-style model (jgkawell/jarvis).

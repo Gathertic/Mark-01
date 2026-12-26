@@ -158,7 +158,7 @@ export default function App() {
     let lastId = "";
     return useStore.subscribe((state) => {
       const last = state.chat[state.chat.length - 1];
-      if (!last || last.role !== "assistant") return;
+      if (!last || last.role !== "assistant" || last.silent) return;
       if (last.id !== lastId) {
         lastId = last.id;
         lastLen = 0;

@@ -31,7 +31,7 @@ from ..config import Config
 from ..core.memory import Memory
 from ..core.orchestrator import Orchestrator
 from ..plugins.registry import PluginRegistry
-from . import routes, ws
+from . import live, routes, ws
 
 log = logging.getLogger("jarvis.server")
 
@@ -96,8 +96,11 @@ def create_app(
             except Exception as e:  # noqa: BLE001
                 log.warning("FLUX preload failed: %s", e)
             try:
-                await loop.run_in_executor(None, routes._get_whisper_model)
-                log.info("✓ Whisper preloaded")
+                if getattr(cfg.voice, "mode", "live") == "whisper":
+                    await loop.run_in_executor(None, routes._get_whisper_model)
+                    log.info("✓ Whisper preloaded")
+                else:
+                    log.info("✓ Gemini Live voice mode (Whisper preload skipped)")
             except Exception as e:  # noqa: BLE001
                 log.warning("Whisper preload failed: %s", e)
             try:
@@ -142,6 +145,7 @@ def create_app(
 
     app.include_router(routes.router, prefix="/api")
     app.add_api_websocket_route("/ws", ws.websocket_endpoint)
+    app.add_api_websocket_route("/ws/live", live.live_websocket_endpoint)
 
     if web_dist and web_dist.exists():
         # Mount built frontend assets
