@@ -77,6 +77,25 @@ class LLMBrain:
     async def aclose(self) -> None:
         await self._client.aclose()
 
+    def _openai_payload(self, messages: list[dict], tool_schemas: list[dict], stream: bool) -> dict[str, Any]:
+        payload: dict[str, Any] = {
+            "model": self.mc.model,
+            "messages": _normalise_messages(messages),
+            "temperature": self.mc.temperature,
+            "max_tokens": self.mc.max_tokens,
+            "stream": stream,
+        }
+        # Google's OpenAI-compatible endpoint rejects unknown fields with
+        # HTTP 400 ("Unknown name frequency_penalty"), unlike OpenAI/Ollama.
+        if "generativelanguage.googleapis.com" not in self.mc.endpoint:
+            payload["frequency_penalty"] = self.mc.frequency_penalty
+            payload["presence_penalty"] = self.mc.presence_penalty
+        if self.mc.reasoning_effort not in (None, "none", ""):
+            payload["reasoning_effort"] = self.mc.reasoning_effort
+        if self.mc.native_tool_calls and tool_schemas:
+            payload["tools"] = [{"type": "function", "function": s} for s in tool_schemas]
+        return payload
+
     # ------------------------------------------------------------------
     def build_system_prompt(self, persona: str, tools_doc: str) -> str:
         parts = [persona.strip()]
@@ -131,23 +150,7 @@ class LLMBrain:
             headers["HTTP-Referer"] = "http://localhost:7341"
             headers["X-Title"] = "JARVIS_LOCAL"
 
-        norm_msgs = _normalise_messages(messages)
-
-        payload: dict[str, Any] = {
-            "model": self.mc.model,
-            "messages": norm_msgs,
-            "temperature": self.mc.temperature,
-            "max_tokens": self.mc.max_tokens,
-            "stream": False,
-            "frequency_penalty": self.mc.frequency_penalty,
-            "presence_penalty":  self.mc.presence_penalty,
-        }
-        if self.mc.reasoning_effort not in (None, "none", ""):
-            payload["reasoning_effort"] = self.mc.reasoning_effort
-        if self.mc.native_tool_calls and tool_schemas:
-            payload["tools"] = [
-                {"type": "function", "function": s} for s in tool_schemas
-            ]
+        payload = self._openai_payload(messages, tool_schemas, stream=False)
 
         try:
             resp = await self._client.post(url, json=payload, headers=headers)
@@ -206,20 +209,7 @@ class LLMBrain:
             headers["HTTP-Referer"] = "http://localhost:7341"
             headers["X-Title"] = "JARVIS_LOCAL"
 
-        norm_msgs = _normalise_messages(messages)
-        payload: dict[str, Any] = {
-            "model": self.mc.model,
-            "messages": norm_msgs,
-            "temperature": self.mc.temperature,
-            "max_tokens": self.mc.max_tokens,
-            "stream": True,
-            "frequency_penalty": self.mc.frequency_penalty,
-            "presence_penalty":  self.mc.presence_penalty,
-        }
-        if self.mc.reasoning_effort not in (None, "none", ""):
-            payload["reasoning_effort"] = self.mc.reasoning_effort
-        if self.mc.native_tool_calls and tool_schemas:
-            payload["tools"] = [{"type": "function", "function": s} for s in tool_schemas]
+        payload = self._openai_payload(messages, tool_schemas, stream=True)
 
         text_parts: list[str] = []
         # Accumulate streaming tool_calls keyed by index.
