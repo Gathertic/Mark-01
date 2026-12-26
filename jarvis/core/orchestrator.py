@@ -127,7 +127,7 @@ class Orchestrator:
             "Runtime context: "
             f"provider={self.cfg.model.provider}; "
             f"model={self.cfg.model.model}; "
-            f"image_model={getattr(getattr(self.cfg, 'image_model', None), 'selected', 'flux2-klein')}; "
+            f"image_model={getattr(getattr(self.cfg, 'image_model', None), 'selected', 'gemini')}; "
             f"tools={len(self.registry.all_tools())}; "
             f"permission_mode={self.cfg.permissions.mode}."
         )

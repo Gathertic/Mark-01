@@ -15,6 +15,7 @@ rich>=13.7.0
 edge-tts>=6.1.12                  # online Microsoft neural TTS fallback (en-GB Ryan / Thomas)
 piper-tts>=1.4.2                  # local JARVIS voice (jgkawell/jarvis ONNX)
 faster-whisper>=1.0.0             # server-side STT
+av>=11,<19                        # PyAV 19 removed metadata_errors kwarg faster-whisper 1.2.1 still passes
 nvidia-riva-client>=2.25.0        # optional NVIDIA Riva cloud TTS
 SpeechRecognition>=3.10.0         # optional voice_tools listen/microphone_status
 pyttsx3>=2.90                     # optional voice_tools local speak fallback

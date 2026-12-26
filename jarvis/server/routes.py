@@ -347,8 +347,32 @@ def _whisper_cuda_runtime_ok() -> bool:
     return found >= 2
 
 
+def _patch_av_open() -> None:
+    """PyAV 19 removed metadata_encoding/metadata_errors from av.open(),
+    but faster-whisper 1.2.1 still passes metadata_errors, so every
+    transcription dies with TypeError. Wrap av.open to drop those kwargs
+    when the installed PyAV no longer accepts them (no-op on older PyAV)."""
+    try:
+        import av
+    except Exception:
+        return
+    if getattr(av.open, "_jarvis_compat", False):
+        return
+    _orig_open = av.open
+    def _compat_open(*args, **kwargs):
+        try:
+            return _orig_open(*args, **kwargs)
+        except TypeError:
+            kwargs.pop("metadata_errors", None)
+            kwargs.pop("metadata_encoding", None)
+            return _orig_open(*args, **kwargs)
+    _compat_open._jarvis_compat = True  # type: ignore[attr-defined]
+    av.open = _compat_open
+
+
 def _get_whisper_model():
     global _whisper_model, _whisper_device
+    _patch_av_open()
     if _whisper_model is not None:
         return _whisper_model
     from faster_whisper import WhisperModel
@@ -414,7 +438,7 @@ async def health(request: Request):
             "endpoint": cfg.model.endpoint,
             "configured": bool(cfg.model.api_key),
         },
-        "image_model": getattr(getattr(cfg, "image_model", None), "selected", "flux2-klein"),
+        "image_model": getattr(getattr(cfg, "image_model", None), "selected", "gemini"),
         "plugins": [p.name for p in registry.plugins()],
         "tools": len(registry.all_tools()),
         "agents": agents.names(),

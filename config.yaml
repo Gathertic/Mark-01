@@ -65,8 +65,8 @@ A:
 
       LOCAL AI image generation ("generate/create/make/draw/render/paint/design
       an image/picture of X")
-        → `image_generate` (FLUX.2-klein-4B GGUF, 4 diffusion steps; first
-          use may download a large model file). NEVER suggest the user 'go to
+        → `image_generate` (Gemini image API via GEMINI_API_KEY; local
+          FLUX.2-klein remains selectable in config). NEVER suggest the user 'go to
           a website for image generation' — this tool IS the website.
 
       LOCAL 3D model generation ("make a 3d model of X", "hologram of X",
@@ -140,9 +140,9 @@ model:
   # OpenAI, OpenRouter, or another compatible /v1 backend, then set `model`
   # and `api_key_env` to match your provider.
   provider: openai_compatible
-  endpoint: http://localhost:11434/v1
-  model: gemma4:31b-cloud
-  api_key_env: OLLAMA_API_KEY
+  endpoint: https://generativelanguage.googleapis.com/v1beta/openai/
+  model: gemini-3.8-flash
+  api_key_env: GEMINI_API_KEY
   temperature: 0.3
   max_tokens: 16384
   request_timeout_seconds: 180
@@ -151,8 +151,9 @@ model:
 
 image_model:
   # Selectable in the JARVIS command bar. Options:
-  #   flux2-klein
-  selected: flux2-klein
+  #   gemini      — Gemini image API (needs GEMINI_API_KEY in .env)
+  #   flux2-klein — local FLUX.2-klein GGUF (GPU, ~8 GB download)
+  selected: gemini
 
 permissions:
   # safe    = SAFE auto, CAUTION ask, DANGEROUS refuse unless explicit
@@ -203,7 +204,7 @@ voice:
   # Install:  pip install piper-tts
   # Model :   huggingface.co/jgkawell/jarvis  →  download en_GB-jarvis-medium.onnx
   #           place at:  data/voices/jarvis.onnx  (+ matching .onnx.json)
-  piper_enabled: true
+  piper_enabled: false
   piper_model:  data/voices/jarvis.onnx        # HIGH quality (114 MB) — closest to MCU JARVIS
   piper_speaker: 0
   piper_length_scale: 1.0                     # RESTORED to normal speed (1.0 = standard)
@@ -295,7 +296,7 @@ ultimate:
   # the main model endpoint. If embeddings are unavailable, recall safely
   # falls back to keyword search — nothing breaks.
   semantic_memory: true
-  embed_model: nomic-embed-text
+  embed_model: gemini-embedding-001
   embed_endpoint: ""
   recall_k: 5
   recall_min_score: 0.22

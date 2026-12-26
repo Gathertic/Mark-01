@@ -130,14 +130,28 @@ class ImageModelSpec:
     default_guidance: float
 
 
-_DEFAULT_IMAGE_MODEL = "flux2-klein"
+_DEFAULT_IMAGE_MODEL = "gemini"
+_GEMINI_IMAGE_MODEL = os.getenv("GEMINI_IMAGE_MODEL", "gemini-2.5-flash-image")
 _IMAGE_MODEL_ALIASES = {
+    "gemini-image": "gemini",
+    "nano-banana": "gemini",
     "flux": "flux2-klein",
     "flux2": "flux2-klein",
     "flux2-klein-4b": "flux2-klein",
     "flux.2-klein": "flux2-klein",
 }
 _IMAGE_MODELS: dict[str, ImageModelSpec] = {
+    "gemini": ImageModelSpec(
+        key="gemini",
+        label="Gemini Image (gemini-2.5-flash-image)",
+        family="gemini",
+        base_repo="",
+        artifact_repo="",
+        artifact_file="",
+        description="Cloud image generation via Gemini API (GEMINI_API_KEY in .env). No local GPU/download.",
+        default_steps=0,
+        default_guidance=0.0,
+    ),
     "flux2-klein": ImageModelSpec(
         key="flux2-klein",
         label="FLUX.2-klein-4B Q6_K",
@@ -214,7 +228,7 @@ def list_image_models(cfg) -> dict[str, Any]:
             "file": spec.artifact_file,
             "base_repo": spec.base_repo,
             "local_path": str(artifact_path),
-            "downloaded": artifact_path.exists(),
+            "downloaded": (True if spec.family == "gemini" else artifact_path.exists()),
             "loaded": _loaded_image_model == spec.key and _flux_pipe is not None,
             "default_steps": spec.default_steps,
             "default_guidance": spec.default_guidance,
@@ -1214,6 +1228,58 @@ def _run_image_to_3d(cfg, image_path: Path, out_path: Path) -> tuple[str, Path]:
     return _run_trellis2_image_to_3d(cfg, image_path, out_path)
 
 
+
+def _generate_gemini_image(prompt: str, *, init_image: str | None = None):
+    """Generate/edit an image with the Gemini API (native generateContent).
+
+    Uses GEMINI_API_KEY from the environment (.env). Returns a PIL Image.
+    Raises RuntimeError with a clear message when the key is missing or
+    the API returns no image part.
+    """
+    import base64 as _b64
+    import io as _io
+    import mimetypes as _mt
+
+    import httpx
+    from PIL import Image as _PILImage
+
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError(
+            "GEMINI_API_KEY is not set. Add it to .env "
+            "(GEMINI_API_KEY=your-key) and restart JARVIS, or set "
+            "image_model.selected: flux2-klein in config.yaml for local FLUX."
+        )
+    parts: list[dict[str, Any]] = [{"text": prompt}]
+    if init_image:
+        init_path = Path(init_image)
+        if init_path.exists():
+            mime = _mt.guess_type(str(init_path))[0] or "image/png"
+            parts.append({"inlineData": {
+                "mimeType": mime,
+                "data": _b64.b64encode(init_path.read_bytes()).decode(),
+            }})
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{_GEMINI_IMAGE_MODEL}:generateContent"
+    )
+    payload = {
+        "contents": [{"parts": parts}],
+        "generationConfig": {"responseModalities": ["TEXT", "IMAGE"]},
+    }
+    with httpx.Client(timeout=180.0) as client:
+        resp = client.post(url, json=payload, headers={"x-goog-api-key": api_key})
+    if resp.status_code != 200:
+        raise RuntimeError(f"Gemini image API error {resp.status_code}: {resp.text[:300]}")
+    data = resp.json()
+    for cand in data.get("candidates", []):
+        for part in cand.get("content", {}).get("parts", []):
+            inline = part.get("inlineData") or part.get("inline_data")
+            if inline and inline.get("data"):
+                return _PILImage.open(_io.BytesIO(_b64.b64decode(inline["data"]))).convert("RGB")
+    raise RuntimeError("Gemini image API returned no image (prompt may have been blocked).")
+
+
 # ── Plugin registration ──────────────────────────────────────────────────────
 
 def register(registry):
@@ -1223,7 +1289,7 @@ def register(registry):
         name="image_generate",
         description=(
             "★ PREFERRED for any 'generate/create/make/draw/render/paint/design' "
-            "image request. Runs FLUX.2-klein-4B locally and pushes the result "
+            "image request. Runs the configured image model (Gemini API by default, "
             "to the Media Bay as an inline image card. NEVER suggest the user "
             "'go to a website for image generation' — this tool IS the service."
         ),
@@ -1298,6 +1364,40 @@ def register(registry):
         # The VRAM manager's exclusive lock evicts Whisper from GPU before
         # generation and restores it after. This prevents the two models
         # from competing for the same 16 GB of VRAM.
+        if selected_spec.family == "gemini":
+            try:
+                img = await loop.run_in_executor(
+                    None,
+                    lambda: _generate_gemini_image(prompt, init_image=resolved_init),
+                )
+            except Exception as e:  # noqa: BLE001
+                return f"image gen failed: {e}"
+            dt = time.time() - t0
+            out_dir = _images_dir(cfg)
+            fname = f"gemini-{int(time.time())}-{_short_hash(prompt)}.png"
+            path = out_dir / fname
+            try:
+                width, height = img.size
+                img.save(path)
+            finally:
+                try:
+                    img.close()
+                except Exception:
+                    pass
+            url = f"/api/files/generated/images/{fname}"
+            log.info("image_generate OK (%.1fs) → %s", dt, path.name)
+            return _emit_media(
+                "image",
+                [{
+                    "url": url,
+                    "thumbnail": url,
+                    "title": prompt[:80],
+                    "snippet": f"{width}x{height} | {dt:.1f}s | {selected_spec.label}",
+                    "source": f"cloud | {selected_spec.label}",
+                }],
+                f"Generated: {prompt[:120]}",
+            )
+
         ctx = await gpu_exclusive_async(GPUResource.FLUX)
         async with ctx:
             try:

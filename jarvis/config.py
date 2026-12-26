@@ -46,7 +46,7 @@ class ModelConfig(BaseModel):
 
 
 class ImageModelConfig(BaseModel):
-    selected: str = "flux2-klein"
+    selected: str = "gemini"
 
 
 class PermissionsConfig(BaseModel):
