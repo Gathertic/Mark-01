@@ -151,6 +151,7 @@ class VoiceConfig(BaseModel):
     mode: str = "live"  # live (Gemini Live) | whisper (local STT + TTS)
     live_model: str = "gemini-live-1"
     live_voice: str = "Charon"
+    auto_start: bool = True  # HUD khulte hi Live session + welcome greeting
     provider: str = "auto"  # auto | piper | edge_tts | nvidia_riva
     edge_voice: str = "en-GB-ThomasNeural"
     edge_rate: str = "-6%"

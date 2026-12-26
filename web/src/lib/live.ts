@@ -54,7 +54,14 @@ class LiveVoice {
   private sources = new Set<AudioBufferSourceNode>();
   private userEntryId: string | null = null;
   private asstEntryId: string | null = null;
+  private userText = "";
+  private pendingOff = false;
+  private offTimer: number | null = null;
+  private confirmIds = new Set<string>();
+  private wakeRec: any = null;
+  private clickRetryArmed = false;
   active = false;
+  standby = false;
 
   private setStatus(status: string, mode: "dormant" | "armed" | "speaking") {
     const st = useStore.getState();
@@ -71,9 +78,20 @@ class LiveVoice {
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       });
     } catch {
-      st.pushChat({ id: nextId(), role: "error", text: "Mic permission nahi mili. Browser mein microphone allow karo.", ts: Date.now(), silent: true });
+      this.setStatus("Mic allow karo — kahin bhi click karo, JARVIS khud start hoga", "dormant");
+      if (!this.clickRetryArmed) {
+        this.clickRetryArmed = true;
+        const retry = () => {
+          window.removeEventListener("pointerdown", retry);
+          this.clickRetryArmed = false;
+          void this.start();
+        };
+        window.addEventListener("pointerdown", retry);
+      }
       return;
     }
+    this.standby = false;
+    this.stopWakeListener();
     const proto = location.protocol === "https:" ? "wss" : "ws";
     this.ws = new WebSocket(`${proto}://${location.host}/ws/live`);
     this.active = true;
@@ -121,6 +139,7 @@ class LiveVoice {
         break;
       case "live_transcript": {
         if (msg.role === "user") {
+          this.userText += msg.text;
           if (!this.userEntryId) {
             this.userEntryId = nextId();
             st.pushChat({ id: this.userEntryId, role: "user", text: msg.text, ts: Date.now(), streaming: true, silent: true });
@@ -134,10 +153,65 @@ class LiveVoice {
         }
         break;
       }
-      case "live_turn_complete":
+      case "live_turn_complete": {
+        const said = this.userText.toLowerCase();
+        this.userText = "";
+        if (this.pendingOff) { this.powerOff(); break; }
+        // Backup if the model didn't call system_power itself.
+        if (/(off ho jao|system off|band ho jao|so jao|mic band)/.test(said)) {
+          this.powerOff();
+          break;
+        }
         if (this.userEntryId) { st.finalizeChat(this.userEntryId); this.userEntryId = null; }
         if (this.asstEntryId) { st.finalizeChat(this.asstEntryId); this.asstEntryId = null; }
         if (this.sources.size === 0) this.setStatus("LIVE listening — bolo, sir", "armed");
+        break;
+      }
+      case "live_power":
+        // Voice said "off ho jao" — let the goodbye finish, then standby.
+        this.pendingOff = true;
+        this.offTimer = window.setTimeout(() => this.powerOff(), 7000);
+        break;
+      case "tool_proposed":
+        st.pushTool({ id: nextId(), tool: msg.tool, permission: msg.permission, preview: msg.preview, args: msg.args || {}, status: "proposed", ts: Date.now() });
+        break;
+      case "task_start": {
+        const toolName = (msg.text || "").split(":")[0].trim();
+        const target = useStore.getState().tools.slice().reverse().find((t) => t.tool === toolName && t.status === "proposed");
+        if (target) st.updateTool(target.id, { status: "running", preview: msg.text });
+        else st.pushTool({ id: nextId(), tool: toolName, permission: "safe", preview: msg.text, args: {}, status: "running", ts: Date.now() });
+        this.setStatus(`Kar raha hoon, sir — ${toolName}`, "speaking");
+        break;
+      }
+      case "task_progress":
+        st.pushChat({ id: nextId(), role: "info", text: msg.text || "", ts: Date.now(), silent: true });
+        break;
+      case "task_end": {
+        const target = useStore.getState().tools.slice().reverse().find((t) => t.status === "running");
+        if (target) st.updateTool(target.id, { status: msg.ok ? "ok" : "fail" });
+        break;
+      }
+      case "tool_result": {
+        const target = useStore.getState().tools.slice().reverse().find((t) => t.tool === msg.tool && (t.status === "running" || t.status === "proposed"));
+        if (target) st.updateTool(target.id, { status: msg.ok ? "ok" : "fail", result: msg.text, duration_s: msg.duration_s });
+        break;
+      }
+      case "media": {
+        const items = Array.isArray(msg.items) ? msg.items : [];
+        const card: any = { id: nextId(), kind: msg.kind || "search", items, summary: msg.summary || "", tool: msg.tool, query: msg.args?.query || msg.args?.url, ts: Date.now(), expanded: msg.kind === "page" ? 0 : null };
+        if (msg.kind === "galaxy") card.galaxy = { nodes: items, clusters: msg.clusters || [] };
+        st.pushMedia(card);
+        break;
+      }
+      case "confirm_request":
+        this.confirmIds.add(msg.id);
+        st.pushConfirm({ id: msg.id, tool: msg.tool, permission: msg.permission, preview: msg.preview, args: msg.args || {} });
+        break;
+      case "info":
+        if (msg.text) st.pushChat({ id: nextId(), role: "info", text: msg.text, ts: Date.now(), silent: true });
+        break;
+      case "error":
+        if (msg.text) st.pushChat({ id: nextId(), role: "error", text: msg.text, ts: Date.now(), silent: true });
         break;
       case "live_error":
         st.pushChat({ id: nextId(), role: "error", text: msg.text || "Gemini Live error", ts: Date.now(), silent: true });
@@ -178,6 +252,55 @@ class LiveVoice {
     for (const s of this.sources) { try { s.stop(); } catch { /* already stopped */ } }
     this.sources.clear();
     this.playHead = 0;
+  }
+
+  /** ConfirmModal routes here when the request came over the Live socket. */
+  confirm(id: string, approved: boolean): boolean {
+    if (!this.confirmIds.has(id)) return false;
+    this.confirmIds.delete(id);
+    try { this.ws?.send(JSON.stringify({ type: "confirm", id, approved })); } catch { /* noop */ }
+    return true;
+  }
+
+  /** Voice "off ho jao": session band, mic off, wake-word standby. */
+  powerOff(): void {
+    if (this.offTimer) { clearTimeout(this.offTimer); this.offTimer = null; }
+    this.pendingOff = false;
+    this.stop("Standby — 'Hey Jarvis' ya 'on ho jao' bolo");
+    this.standby = true;
+    this.startWakeListener();
+  }
+
+  private startWakeListener(): void {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) {
+      this.setStatus("Standby — mic button dabakar on karo (wake-word is browser mein nahi hai)", "dormant");
+      return;
+    }
+    try {
+      const rec = new SR();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = "hi-IN";
+      rec.onresult = (e: any) => {
+        let text = "";
+        for (const r of e.results) text += r[0]?.transcript || "";
+        if (/(hey jarvis|on ho jao|jaag jao|jarvis on)/i.test(text)) {
+          this.stopWakeListener();
+          void this.start();
+        }
+      };
+      rec.onend = () => { if (this.standby && this.wakeRec === rec) { try { rec.start(); } catch { /* noop */ } } };
+      rec.onerror = () => { /* onend restarts */ };
+      this.wakeRec = rec;
+      rec.start();
+    } catch { /* wake listener is best-effort */ }
+  }
+
+  private stopWakeListener(): void {
+    const rec = this.wakeRec;
+    this.wakeRec = null;
+    if (rec) { rec.onend = null; try { rec.stop(); } catch { /* noop */ } }
   }
 
   stop(status = ""): void {

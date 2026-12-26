@@ -339,6 +339,7 @@ function createWindow() {
   });
 
   mainWindow.once("ready-to-show", () => {
+    if (currentMode === MODE.FULL) mainWindow.maximize();
     mainWindow.show();
     broadcastMode();
   });
@@ -432,6 +433,9 @@ function installShortcuts() {
 }
 
 // ── lifecycle ─────────────────────────────────────────────────────────────
+
+// Voice-first: welcome greeting bina click ke baj sake.
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 
 const singleInstance = app.requestSingleInstanceLock();
 if (!singleInstance) {

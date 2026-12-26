@@ -16,6 +16,19 @@ for /f "tokens=*" %%v in ('node --version 2^>^&1') do call :log "node %%v"
 if not exist "%ROOT%venv\Scripts\activate.bat" goto :no_venv
 call :log "venv OK"
 
+if not exist "%ROOT%web\dist\index.html" goto :web_build
+if not exist "%ROOT%electron\node_modules" goto :npm_install
+goto :launch
+
+:web_build
+call :log "web/dist missing - building frontend (first time)..."
+pushd "%ROOT%web"
+call npm install >> "%LOG%" 2>&1
+call npm run build >> "%LOG%" 2>&1
+set _ERR=!errorlevel!
+popd
+if not !_ERR! == 0 goto :npm_failed
+call :log "frontend build OK"
 if not exist "%ROOT%electron\node_modules" goto :npm_install
 goto :launch
 

@@ -85,6 +85,17 @@ export default function CommandBar() {
   };
 
   const voiceMode = useStore((s) => s.health?.voice?.mode) ?? "live";
+  const autoStart = useStore((s) => s.health?.voice?.auto_start);
+  const autoStartedRef = useRef(false);
+  // Voice-first: HUD khulte hi Live session khud start (welcome greeting
+  // backend bhejta hai). Mic blocked ho to pehle click par retry hota hai.
+  useEffect(() => {
+    if (autoStartedRef.current || autoStart === undefined) return;
+    if (voiceMode !== "whisper" && autoStart) {
+      autoStartedRef.current = true;
+      void liveVoice.start();
+    }
+  }, [autoStart, voiceMode]);
   const toggleMic = async () => {
     if (voiceMode !== "whisper") {
       // Gemini Live is the default voice path; Whisper is config fallback.

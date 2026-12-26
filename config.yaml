@@ -193,6 +193,8 @@ voice:
   mode: live
   live_model: gemini-live-1
   live_voice: Charon
+  # HUD khulte hi Live session automatic start + welcome greeting.
+  auto_start: true
   # Phrase that wakes the microphone in whisper mode (restart to change).
   wake_word: "Hey JARVIS"
   # JARVIS TTS preference order (auto = first that initialises):

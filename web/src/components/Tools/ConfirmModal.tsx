@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect } from "react";
 import { useStore } from "../../lib/store";
 import { wsClient } from "../../lib/ws";
+import { liveVoice } from "../../lib/live";
 
 export default function ConfirmModal() {
   const queue = useStore((s) => s.confirmQueue);
@@ -21,7 +22,7 @@ export default function ConfirmModal() {
 
   const respond = (approved: boolean) => {
     if (!top) return;
-    wsClient.confirm(top.id, approved);
+    if (!liveVoice.confirm(top.id, approved)) wsClient.confirm(top.id, approved);
     pop(top.id);
   };
 

@@ -72,7 +72,7 @@ export interface Health {
   tools: number;
   agents: string[];
   permission_mode: string;
-  voice?: { wake_word: string; mode?: string; live_model?: string; live_voice?: string };
+  voice?: { wake_word: string; mode?: string; live_model?: string; live_voice?: string; auto_start?: boolean };
 }
 
 export interface VoiceProfile {

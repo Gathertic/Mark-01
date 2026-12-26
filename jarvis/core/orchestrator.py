@@ -750,6 +750,14 @@ class Orchestrator:
         yield Event(EventKind.DONE)
 
     # ------------------------------------------------------------------
+    def invoke_tool_events(self, name: str, args: dict, call_id: str | None = None):
+        """Public tool execution for non-chat callers (Gemini Live voice).
+
+        Same permission evaluation, denylist, hooks, media events and
+        action log as text chat — voice gets no extra privileges.
+        """
+        return self._invoke_tool(ToolCall(name=name, args=args or {}, call_id=call_id))
+
     async def _invoke_tool(self, tc: ToolCall) -> AsyncIterator[Event]:
         tool: Tool | None = self.registry.get(tc.name)
         if tool is None:
