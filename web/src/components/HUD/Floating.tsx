@@ -35,7 +35,7 @@ interface Props {
   autoHeight?: boolean;
 }
 
-const STORAGE_PREFIX = "jarvis.floating.v2.";
+const STORAGE_PREFIX = "jarvis.floating.v3.";
 const ANCHOR_PX = 96;
 
 function loadStoredBox(id: string): SavedBox | null {
@@ -90,7 +90,7 @@ function saveBox(id: string, box: Box) {
 export function resetAllLayouts() {
   try {
     Object.keys(localStorage)
-      .filter((k) => k.startsWith(STORAGE_PREFIX) || k.startsWith("jarvis.floating.v1."))
+      .filter((k) => k.startsWith(STORAGE_PREFIX) || k.startsWith("jarvis.floating.v1.") || k.startsWith("jarvis.floating.v2."))
       .forEach((k) => localStorage.removeItem(k));
     // Wipe broker so the reload-rendered panels re-pack from scratch.
     window.location.reload();

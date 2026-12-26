@@ -41,40 +41,58 @@ const GREETING_SESSION_KEY = "jarvis.greeting.sent.v1";
  * Stored sizes/positions persist in localStorage thereafter.
  */
 function defaults() {
+  // Saaf grid: left column (diag/subs/terminal), right column
+  // (chat/mission/toolFeed), beech mein orb + uptime, neeche center
+  // command bar. 1366x768 laptop par bhi sab fit, koi overlap nahi;
+  // badi screen par columns thode bade ho jate hain.
   const W = window.innerWidth;
   const H = window.innerHeight;
-  const M = 16;
-  const TOP = 76;
-  const BOTTOM = 48;
-  const colL = 320;
-  const colR = 380;
-  const halfH = (H - TOP - BOTTOM - 8) / 2;
+  const M = 12;            // kinara
+  const G = 8;             // panels ke beech gap
+  const TOP = 64;          // TopBar ke neeche
+  const BOTTOM = 44;       // StatusBar ke upar
+  const colL = Math.min(320, Math.max(260, Math.round(W * 0.22)));
+  const colR = Math.min(360, Math.max(300, Math.round(W * 0.25)));
+  const centerX = M + colL + G;
+  const centerW = Math.max(320, W - centerX - colR - M - G);
+  const availH = H - TOP - BOTTOM;
+  const diagH = Math.round(availH * 0.30);
+  const subsH = Math.round(availH * 0.36);
+  const termH = availH - diagH - subsH - G * 2;
+  const chatH = Math.round(availH * 0.52);
+  const missionH = Math.round(availH * 0.15);
+  const toolH = availH - chatH - missionH - G * 2;
+  const cmdW = Math.min(680, centerW);
+  const hubW = Math.min(620, centerW);
+  const hub = (dy: number, h: number) => ({
+    x: centerX + Math.max(0, (centerW - hubW) / 2),
+    y: TOP + dy, w: hubW, h: Math.min(h, availH - 110),
+  });
   return {
-    diag:      { x: M, y: TOP, w: colL, h: 260 },
-    subs:      { x: M, y: TOP + 268, w: colL, h: 360 },
-    terminal:  { x: M, y: TOP + 268 + 368, w: colL, h: Math.max(180, H - TOP - 268 - 368 - BOTTOM) },
-    uptime:    { x: M + colL + 12, y: TOP, w: 220, h: 136 },
-    chat:      { x: W - colR - M, y: TOP, w: colR, h: halfH * 2 - 200 },
-    mission:   { x: W - colR - M, y: H - BOTTOM - 200 - 8 - 110, w: colR, h: 110 },
-    toolFeed:  { x: W - colR - M, y: H - BOTTOM - 200, w: colR, h: 200 },
+    diag:     { x: M, y: TOP, w: colL, h: diagH },
+    subs:     { x: M, y: TOP + diagH + G, w: colL, h: subsH },
+    terminal: { x: M, y: TOP + diagH + subsH + G * 2, w: colL, h: termH },
+    uptime:   { x: centerX, y: TOP, w: Math.min(230, centerW), h: 124 },
+    chat:     { x: W - colR - M, y: TOP, w: colR, h: chatH },
+    mission:  { x: W - colR - M, y: TOP + chatH + G, w: colR, h: missionH },
+    toolFeed: { x: W - colR - M, y: TOP + chatH + missionH + G * 2, w: colR, h: toolH },
 
-    // Media hubs — each kind in its own panel. Initial positions cascade
-    // diagonally so they don't all stack at one spot; user can drag.
-    swarm:       { x: 340,  y: 80,  w: 360, h: 320 },
-    plan:        { x: 340,  y: 80,  w: 360, h: 300 },
-    settings:    { x: 380,  y: 120, w: 420, h: 540 },
-    reader:      { x: 480,  y: 140, w: 720, h: 640 },
-    images:      { x: 380,  y: 120, w: 640, h: 480 },
-    videos:      { x: 420,  y: 160, w: 680, h: 460 },
-    websearch:   { x: 460,  y: 200, w: 560, h: 480 },
-    imagesearch: { x: 500,  y: 240, w: 600, h: 500 },
-    news:        { x: 540,  y: 280, w: 580, h: 520 },
-    pages:       { x: 580,  y: 320, w: 720, h: 520 },
-    webcam:      { x: 620,  y: 360, w: 520, h: 420 },
-    memory:      { x: 660,  y: 400, w: 600, h: 520 },
-    model3d:     { x: 700,  y: 200, w: 560, h: 520 },
+    // Media hubs beech wale hisse mein khulte hain, command bar ke upar.
+    swarm:       hub(0, 320),
+    plan:        hub(0, 300),
+    settings:    hub(10, 540),
+    reader:      hub(0, 560),
+    images:      hub(0, 460),
+    videos:      hub(8, 440),
+    websearch:   hub(16, 460),
+    imagesearch: hub(24, 480),
+    news:        hub(32, 500),
+    pages:       hub(40, 500),
+    webcam:      hub(48, 420),
+    memory:      hub(56, 500),
+    model3d:     hub(0, 500),
 
-    cmd:       { x: (W - 760) / 2, y: H - BOTTOM - 100, w: 760, h: 72 },
+    cmd: { x: centerX + (centerW - cmdW) / 2, y: H - BOTTOM - 84, w: cmdW, h: 76 },
   };
 }
 
@@ -372,7 +390,7 @@ export default function App() {
       )}
 
       {/* Command bar — height auto-grows when images attached (so 3D/img2img/analyze visible) */}
-      <Floating id="cmd" defaultBox={D.cmd} minW={420} minH={72} autoHeight>
+      <Floating id="cmd" defaultBox={D.cmd} minW={420} minH={72} autoHeight z={40}>
         <CommandBar />
       </Floating>
 

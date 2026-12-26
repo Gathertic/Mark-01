@@ -60,7 +60,7 @@ export default function Subsystems() {
   });
 
   return (
-    <div className="holo-panel flex flex-col overflow-hidden">
+    <div className="holo-panel flex flex-col h-full overflow-hidden">
       <div className="panel-header flex items-center justify-between px-3.5 py-2 shrink-0">
         <span className="text-display text-[10px] tracking-[0.4em] text-shimmer font-medium">SUBSYSTEMS</span>
         <span className="glass-chip">{rows.length}</span>

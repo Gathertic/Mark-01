@@ -6,7 +6,7 @@ export default function ToolFeed() {
   const recent = [...tools].reverse().slice(0, 8);
 
   return (
-    <div className="holo-panel p-2 flex flex-col">
+    <div className="holo-panel p-2 flex flex-col h-full overflow-hidden">
       <Header />
       <div className="space-y-1.5 overflow-y-auto max-h-[40vh] pr-1">
         {recent.length === 0 ? (

@@ -37,7 +37,7 @@ export default function MissionLog() {
     :                 "text-jarvis-cyan";
 
   return (
-    <div className="holo-panel p-2">
+    <div className="holo-panel p-2 h-full overflow-hidden">
       <div className="flex items-center justify-between px-1 pb-1 mb-1 border-b border-jarvis-cyan/20">
         <div className="text-display text-[10px] tracking-[0.3em] text-jarvis-cyan/80">MISSION LOG</div>
         <div className="text-mono text-[9px] text-jarvis-cyan/40">{items.length}</div>
